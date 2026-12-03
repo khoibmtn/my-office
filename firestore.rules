@@ -44,6 +44,14 @@ service cloud.firestore {
       allow read, write: if isAuthenticated();
     }
 
+    // Audit logs — written in the same batch as document/dossier/tag changes (lib/audit.ts).
+    // Append-only: missing this rule makes every such batch fail with permission-denied.
+    match /auditLogs/{logId} {
+      allow create: if isAuthenticated();
+      allow read: if isOwnerAdmin();
+      allow update, delete: if false;
+    }
+
     // Staff Members
     match /staff/{staffId} {
       allow read: if isAuthenticated();

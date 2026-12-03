@@ -24,6 +24,7 @@ export function BatchAddDossierModal({
   })
   const [search, setSearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev =>
@@ -44,11 +45,17 @@ export function BatchAddDossierModal({
   const handleSubmit = async () => {
     if (selectedIds.length === 0) return
     setSubmitting(true)
+    setError('')
     try {
       await onConfirm(selectedIds)
       onClose()
-    } catch (err) {
-      console.error(err)
+    } catch (err: any) {
+      const msg = String(err?.message || '')
+      setError(
+        /permission|insufficient/i.test(msg)
+          ? 'Không có quyền ghi vào hồ sơ. Hãy đăng nhập lại hoặc báo quản trị.'
+          : `Không thêm được văn bản vào hồ sơ: ${msg || 'lỗi không xác định'}`
+      )
     } finally {
       setSubmitting(false)
     }
@@ -208,6 +215,12 @@ export function BatchAddDossierModal({
             )}
           </div>
         </div>
+
+        {error && (
+          <div role="alert" className="mx-4 mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 shrink-0">
+            {error}
+          </div>
+        )}
 
         {/* Footer */}
         <div className="p-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">

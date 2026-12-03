@@ -712,8 +712,10 @@ export function DocumentTable({ documents, storagePrefix = 'myoffice_docTable', 
       setSelectedDocIds([])
     } catch (err) {
       console.error('[Batch multi assign failed]', err)
+      throw err
+    } finally {
+      setAssigningBatch(false)
     }
-    setAssigningBatch(false)
   }
 
   const handleBatchMoveDossier = async (targetDossierId: string) => {
