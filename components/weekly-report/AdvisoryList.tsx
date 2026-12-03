@@ -24,6 +24,7 @@ import {
   sameReportSlot,
 } from '@/lib/weekly-report/advisory-format'
 import { updateAdvisoryDoc } from '@/lib/weekly-report/firestore'
+import { matchesOrderedTokens, tokenizeQuery } from '@/lib/weekly-report/fuzzy-match'
 import { formatDMY, resolvePeriod, todayVN } from '@/lib/weekly-report/period'
 import type { AdvisoryDoc, AdvisorySourceSnapshot } from '@/types/weekly-report'
 import { AdvisoryForm } from './AdvisoryForm'
@@ -32,6 +33,8 @@ import { BulkPasteDialog } from './BulkPasteDialog'
 export interface AdvisoryListProps {
   weekId: string
   editable: boolean
+  /** Ordered-keyword filter; hides non-matching docs only — ordering and actions still use the full list. */
+  filterQuery?: string
 }
 
 function renderSummaryWithHighlight(summary: string) {
@@ -63,7 +66,7 @@ function getSourceLinks(doc: AdvisoryDoc): AdvisorySourceSnapshot[] {
   }))
 }
 
-export function AdvisoryList({ weekId, editable }: AdvisoryListProps) {
+export function AdvisoryList({ weekId, editable, filterQuery = '' }: AdvisoryListProps) {
   const { docs, loading } = useAdvisoryDocs({ weekId })
   const { config } = useWeeklyReportConfig()
   const { weeks } = useWeeks()
@@ -79,6 +82,23 @@ export function AdvisoryList({ weekId, editable }: AdvisoryListProps) {
     () => formatAdvisorySummary(sortedDocs, config.docTypes),
     [sortedDocs, config.docTypes],
   )
+  const tokens = useMemo(() => tokenizeQuery(filterQuery), [filterQuery])
+  const isFiltering = tokens.length > 0
+  const matchingIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (!isFiltering) return ids
+    for (const doc of sortedDocs) {
+      const sourceText = getSourceLinks(doc)
+        .map((src) => `${src.docNumber} ${src.title} ${src.sender}`)
+        .join(' ')
+      const haystack = [formatAdvisoryLine(doc), doc.docNumber, sourceText, doc.note]
+        .filter(Boolean)
+        .join(' ')
+      if (matchesOrderedTokens(haystack, tokens)) ids.add(doc.id)
+    }
+    return ids
+  }, [sortedDocs, tokens, isFiltering])
+
   const maxOrder = useMemo(
     () => sortedDocs.reduce((m, d) => Math.max(m, d.order), -1),
     [sortedDocs],
@@ -183,12 +203,16 @@ export function AdvisoryList({ weekId, editable }: AdvisoryListProps) {
         </div>
       ) : (
         <ul className="divide-y divide-slate-100">
+          {isFiltering && matchingIds.size === 0 && (
+            <li className="py-3 text-sm text-slate-500">Không có văn bản tham mưu nào khớp từ khoá.</li>
+          )}
           {sortedDocs.map((doc, idx) => {
             const sources = getSourceLinks(doc)
             const canMoveUp = idx > 0 && sortedDocs[idx - 1].advisedDate === doc.advisedDate
             const canMoveDown =
               idx < sortedDocs.length - 1 && sortedDocs[idx + 1].advisedDate === doc.advisedDate
             const isBusy = busyId === doc.id
+            if (isFiltering && !matchingIds.has(doc.id)) return null
 
             return (
               <li

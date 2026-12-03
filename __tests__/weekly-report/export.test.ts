@@ -174,7 +174,7 @@ describe('weekToMarkdown & monthToMarkdown', () => {
     expect(mdWeek1).not.toContain('2. Ý kiến')
   })
 
-  it('uses actualMeetingDate for special period and renders all weeks in monthToMarkdown', () => {
+  it('monthToMarkdown merges the whole month (no per-week headings), advisory grouped by type', () => {
     const md = monthToMarkdown({
       month: '2026-11',
       weeks: sampleMonthWeeksInput,
@@ -182,11 +182,18 @@ describe('weekToMarkdown & monthToMarkdown', () => {
       includeRichSections: false,
     })
 
-    expect(md).toContain('06/11/2026')
-    expect(md).toContain('13/11/2026')
-    expect(md).toContain('18/11/2026') // actualMeetingDate of week 3
-    expect(md).toContain('27/11/2026')
-    expect(md).toContain('04/12/2026')
+    expect(md.split('\n')[0]).toBe('Tổng hợp giao ban tháng 11/2026')
+    expect(md).toContain('Tình hình thực hiện nhiệm vụ trong tháng:')
+    // 03/12/2026: no per-week blocks any more
+    expect(md).not.toContain('Tình hình thực hiện nhiệm vụ tuần qua:')
+    expect(md).not.toContain('06/11/2026')
+    // each work line is written once even if it repeats across weeks
+    const bullets = md.split('\n').filter((l) => /^- /.test(l))
+    expect(new Set(bullets).size).toBe(bullets.length)
+    // advisory: one summary line for the month, then type groups
+    const allAdv = sampleMonthWeeksInput.flatMap((w) => w.advisory)
+    expect(md).toContain(`- Tham mưu VB: ${allAdv.length} văn bản`)
+    expect(md).toContain('  - Công văn (')
 
     // AC-M3: verify advisory summary count matches actual rendered advisory lines per week
     const week2Md = weekToMarkdown({
@@ -360,9 +367,12 @@ describe('buildWeekDocx & buildMonthDocx', () => {
     expect(monthBuf.subarray(0, 2).toString('utf8')).toBe('PK')
 
     const monthXml = readZipEntryText(monthBuf, 'word/document.xml')
-    expect(monthXml).toContain('06/11/2026')
-    expect(monthXml).toContain('18/11/2026')
-    expect(monthXml).toContain('NOI_DUNG_Y_KIEN_BI_MAT')
+    expect(monthXml).toContain('Tổng hợp giao ban tháng 11/2026')
+    expect(monthXml).toContain('Tình hình thực hiện nhiệm vụ trong tháng:')
+    expect(monthXml).toContain('Công văn (')
+    expect(monthXml).toContain('C00000')
+    // merged month summary has no per-meeting rich sections
+    expect(monthXml).not.toContain('NOI_DUNG_Y_KIEN_BI_MAT')
   })
 })
 

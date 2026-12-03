@@ -6,6 +6,7 @@ import { Timestamp } from 'firebase/firestore'
 import { CheckCircle2, FileText, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report/WeekHeader'
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
+import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import {
@@ -285,6 +286,7 @@ export default function WeeklyReportDevPreviewPage() {
     notFound()
   }
 
+  const [section1Query, setSection1Query] = useState('')
   const [report, setReport] = useState<WeeklyReport>(INITIAL_MOCK_REPORT)
   const [saveStatus, setSaveStatus] = useState<SaveIndicatorStatus>('saved')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(() => new Date())
@@ -461,10 +463,13 @@ export default function WeeklyReportDevPreviewPage() {
               />
             </div>
 
+            <SectionSearchBox value={section1Query} onChange={setSection1Query} />
+
             <WorkItemOutliner
               items={report.workItems}
               onChange={handleWorkItemsChange}
               editable={editable}
+              filterQuery={section1Query}
             />
           </div>
 

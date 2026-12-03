@@ -36,6 +36,7 @@ import {
   sortAdvisory,
 } from '@/lib/weekly-report/advisory-format'
 import { monthToMarkdown } from '@/lib/weekly-report/export/markdown'
+import { groupAdvisoryByType, mergeMonthWorkItems } from '@/lib/weekly-report/month-merge'
 import { listAdvisoryByWeekIds } from '@/lib/weekly-report/firestore'
 import {
   formatDMY,
@@ -189,6 +190,16 @@ export function MonthlySummary({ month }: { month: YearMonth }) {
   const allAdvisory = useMemo(
     () => sortAdvisory(weekEntries.flatMap((w) => w.advisory)),
     [weekEntries],
+  )
+
+  const mergedWorkItems = useMemo(
+    () => mergeMonthWorkItems(weekEntries.map((w) => ({ workItems: w.report?.workItems }))),
+    [weekEntries],
+  )
+
+  const advisoryGroups = useMemo(
+    () => groupAdvisoryByType(allAdvisory, config.docTypes),
+    [allAdvisory, config.docTypes],
   )
 
   const typeCounts = useMemo(
@@ -629,80 +640,114 @@ export function MonthlySummary({ month }: { month: YearMonth }) {
             </CardContent>
           </Card>
 
-          {/* Khối 3: Toàn bộ văn bản tham mưu nhóm theo tuần */}
+          {/* Khối 3: Công việc cả tháng, gộp, không chia tuần (03/12/2026) */}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg text-slate-900">
-                3. Danh sách văn bản tham mưu theo tuần
+                3. Tình hình thực hiện nhiệm vụ trong tháng
               </CardTitle>
+              <p className="text-sm text-slate-600">
+                Gộp từ các tuần theo trình tự thời gian; việc lặp lại qua nhiều tuần chỉ ghi một lần.
+              </p>
             </CardHeader>
-            <CardContent className="space-y-3">
-              {weekEntries.map(({ period, report, advisory }) => {
-                const displayMeeting = report?.actualMeetingDate || period.meetingDate
-                return (
-                  <div
-                    key={period.weekId}
-                    className="rounded-lg border border-slate-200 p-4 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                      <div className="space-y-0.5">
-                        <h3 className="text-base font-semibold text-slate-900">
-                          Tuần giao ban {formatDMY(displayMeeting)} (kỳ{' '}
-                          {formatDMY(period.periodStart)} – {formatDMY(period.periodEnd)})
-                        </h3>
-                        <p className="text-sm text-slate-700">
-                          {formatAdvisorySummary(advisory, config.docTypes)}
-                        </p>
-                      </div>
-                      <Button
-                        asChild
-                        variant="ghost"
-                        className="h-auto min-h-[44px] sm:min-h-[32px] min-w-[44px] sm:min-w-[32px] px-3 py-1.5 text-sm text-blue-700"
-                      >
-                        <Link href={`/weekly-reports/${period.weekId}`}>Xem tuần</Link>
-                      </Button>
-                    </div>
-
-                    {advisory.length === 0 ? (
-                      <p className="text-sm text-slate-600">
-                        Chưa có văn bản tham mưu nào trong tuần này.
-                      </p>
-                    ) : (
-                      <ul className="space-y-2.5">
-                        {advisory.map((doc) => (
-                          <li
-                            key={doc.id}
-                            className="flex flex-col gap-1 rounded-md bg-slate-50 px-3.5 py-1.5"
-                          >
-                            <span
-                              className={
-                                doc.highlight
-                                  ? 'text-sm font-bold text-red-700 break-words'
-                                  : 'text-sm text-slate-900 break-words'
-                              }
+            <CardContent>
+              {mergedWorkItems.length === 0 ? (
+                <p className="text-sm text-slate-600">
+                  Chưa có dòng công việc nào trong các tuần thuộc tháng {monthLabel}.
+                </p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {mergedWorkItems.map((item, idx) => (
+                    <li key={idx} className="text-sm leading-relaxed">
+                      {item.text && (
+                        <div className="flex items-start gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${item.highlight ? 'bg-red-700' : 'bg-slate-500'}`}
+                          />
+                          <span className={item.highlight ? 'font-bold text-red-700' : 'text-slate-900'}>
+                            {item.text}
+                            {item.repeated && (
+                              <span className="ml-2 align-middle rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                nhiều tuần
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      )}
+                      {item.children.length > 0 && (
+                        <ul className={`mt-1 space-y-1 ${item.text ? 'ml-5 border-l-2 border-slate-200 pl-3' : ''}`}>
+                          {item.children.map((child, cIdx) => (
+                            <li
+                              key={cIdx}
+                              className={child.highlight ? 'font-bold text-red-700' : 'text-slate-800'}
                             >
-                              {formatAdvisoryLine(doc)}
-                            </span>
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-                              <span>Ngày {formatDMY(doc.advisedDate)}</span>
-                              {doc.docNumber && <span>Số: {doc.docNumber}</span>}
-                              {doc.sourceSnapshot.map((src) => (
-                                <Link
-                                  key={src.id}
-                                  href={`/documents/${src.id}`}
-                                  className="inline-flex min-h-[44px] sm:min-h-[32px] items-center text-sm font-medium text-blue-700 hover:underline"
-                                >
-                                  ↩ {src.docNumber || src.title}
-                                </Link>
-                              ))}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
+                              – {child.text}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Khối 4: Văn bản tham mưu gom theo loại, trong loại theo ngày tham mưu (03/12/2026) */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg text-slate-900">
+                4. Văn bản tham mưu theo loại
+              </CardTitle>
+              <p className="text-sm font-medium text-slate-700">{summaryText}</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {advisoryGroups.length === 0 ? (
+                <p className="text-sm text-slate-600">
+                  Chưa có văn bản tham mưu nào trong tháng {monthLabel}.
+                </p>
+              ) : (
+                advisoryGroups.map((group) => (
+                  <section key={group.code} className="space-y-2">
+                    <h3 className="text-base font-semibold text-slate-900">
+                      {group.label}{' '}
+                      <span className="font-normal text-slate-600 tabular-nums">({group.docs.length})</span>
+                    </h3>
+                    <ul className="space-y-2">
+                      {group.docs.map((doc) => (
+                        <li
+                          key={doc.id}
+                          className="flex flex-col gap-1 rounded-md bg-slate-50 px-3.5 py-1.5"
+                        >
+                          <span
+                            className={
+                              doc.highlight
+                                ? 'text-sm font-bold text-red-700 break-words'
+                                : 'text-sm text-slate-900 break-words'
+                            }
+                          >
+                            {formatAdvisoryLine(doc)}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+                            <span className="tabular-nums">Ngày {formatDMY(doc.advisedDate)}</span>
+                            {doc.docNumber && <span>Số: {doc.docNumber}</span>}
+                            {(doc.sourceSnapshot ?? []).map((src) => (
+                              <Link
+                                key={src.id}
+                                href={`/documents/${src.id}`}
+                                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center text-sm font-medium text-blue-700 hover:underline"
+                              >
+                                ↩ {src.docNumber || src.title}
+                              </Link>
+                            ))}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))
+              )}
             </CardContent>
           </Card>
         </>

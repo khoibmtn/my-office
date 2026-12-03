@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -11,12 +11,15 @@ import {
   Trash2,
 } from 'lucide-react'
 import { outlineReducer, type OutlineAction } from '@/lib/weekly-report/outline'
+import { matchesOrderedTokens, tokenizeQuery } from '@/lib/weekly-report/fuzzy-match'
 import type { WorkItem } from '@/types/weekly-report'
 
 export interface WorkItemOutlinerProps {
   items: WorkItem[]
   onChange: (items: WorkItem[]) => void
   editable?: boolean
+  /** Ordered-keyword filter; non-matching rows are hidden but stay in `items`, so every action still works on the full list. */
+  filterQuery?: string
 }
 
 function collectIds(list: WorkItem[]): string[] {
@@ -40,11 +43,43 @@ export function WorkItemOutliner({
   items,
   onChange,
   editable = true,
+  filterQuery = '',
 }: WorkItemOutlinerProps) {
   const inputRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map())
   // Mobile: show the row toolbar only for the row being edited (always visible from sm up)
   const [activeId, setActiveId] = useState<string | null>(null)
   const pendingFocusIdRef = useRef<string | null>(null)
+
+  // Filtering: rows created or being edited while a filter is on stay visible so they don't vanish mid-typing
+  const tokens = useMemo(() => tokenizeQuery(filterQuery), [filterQuery])
+  const isFiltering = tokens.length > 0
+  const [keepVisibleIds, setKeepVisibleIds] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    setKeepVisibleIds(new Set())
+  }, [filterQuery])
+
+  const visibility = useMemo(() => {
+    const visibleIds = new Set<string>()
+    if (!isFiltering) return { visibleIds, count: 0 }
+    let count = 0
+    const keep = (id: string) => keepVisibleIds.has(id) || id === activeId
+    for (const item of items) {
+      const selfMatch = matchesOrderedTokens(item.text, tokens)
+      if (selfMatch) count++
+      let anyChild = false
+      for (const child of item.children) {
+        const childMatch = matchesOrderedTokens(child.text, tokens)
+        if (childMatch) count++
+        if (selfMatch || childMatch || keep(child.id)) {
+          visibleIds.add(child.id)
+          anyChild = true
+        }
+      }
+      if (selfMatch || anyChild || keep(item.id)) visibleIds.add(item.id)
+    }
+    return { visibleIds, count }
+  }, [items, tokens, isFiltering, keepVisibleIds, activeId])
+  const isHidden = (id: string) => isFiltering && !visibility.visibleIds.has(id)
 
   const setInputRef = (id: string) => (el: HTMLTextAreaElement | null) => {
     if (el) {
@@ -99,6 +134,14 @@ export function WorkItemOutliner({
       action.type === 'moveDown'
     ) {
       pendingFocusIdRef.current = action.id
+    }
+
+    if (isFiltering && (action.type === 'add' || action.type === 'addChild')) {
+      const beforeIds = new Set(collectIds(items))
+      const created = collectIds(next).filter((id) => !beforeIds.has(id))
+      if (created.length > 0) {
+        setKeepVisibleIds((prev) => new Set([...Array.from(prev), ...created]))
+      }
     }
 
     onChange(next)
@@ -178,10 +221,15 @@ export function WorkItemOutliner({
         </div>
       ) : (
         <ul className="divide-y divide-slate-100">
+          {isFiltering && visibility.visibleIds.size === 0 && (
+            <li className="px-2 py-3 text-sm text-slate-500">
+              Không có công việc nào khớp từ khoá.
+            </li>
+          )}
           {items.map((item, idx) => (
             <li
               key={item.id}
-              className={`px-1 py-1 transition-colors hover:bg-slate-50 ${
+              className={`${isHidden(item.id) ? '!hidden ' : ''}px-1 py-1 transition-colors hover:bg-slate-50 ${
                 item.highlight ? 'bg-red-50/30' : ''
               }`}
             >
@@ -303,12 +351,12 @@ export function WorkItemOutliner({
               </div>
 
               {/* Cấp 2 (dòng con) */}
-              {item.children.length > 0 && (
+              {item.children.some((c) => !isHidden(c.id)) && (
                 <ul className="mt-1 space-y-0.5 border-l-2 border-slate-200 pl-3 sm:pl-5 ml-2">
                   {item.children.map((child, childIdx) => (
                     <li
                       key={child.id}
-                      className={`flex flex-col sm:flex-row sm:items-start gap-1.5 rounded-md p-1.5 ${
+                      className={`${isHidden(child.id) ? '!hidden ' : ''}flex flex-col sm:flex-row sm:items-start gap-1.5 rounded-md p-1.5 ${
                         child.highlight ? 'bg-red-50/60' : 'bg-slate-50/70'
                       }`}
                     >

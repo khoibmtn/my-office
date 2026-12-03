@@ -31,6 +31,7 @@ import { currentWeekId, dayOfWeek, todayVN } from '@/lib/weekly-report/period'
 import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report/WeekHeader'
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
 import { AdvisoryList } from '@/components/weekly-report/AdvisoryList'
+import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import { WeeklyStatsPanel } from '@/components/weekly-report/WeeklyStatsPanel'
@@ -71,6 +72,7 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
   const { weeks } = useWeeks()
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'content' | 'stats'>('content')
+  const [section1Query, setSection1Query] = useState('')
   const { config } = useWeeklyReportConfig()
 
   const [workItems, setWorkItems] = useState<WorkItem[]>([])
@@ -614,15 +616,18 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
                 />
               </div>
 
+              <SectionSearchBox value={section1Query} onChange={setSection1Query} />
+
               <WorkItemOutliner
                 items={workItems}
                 onChange={handleWorkItemsChange}
                 editable={editable}
+                filterQuery={section1Query}
               />
             </div>
 
             <div className="border-t border-slate-200 pt-4">
-              <AdvisoryList weekId={weekId} editable={editable} />
+              <AdvisoryList weekId={weekId} editable={editable} filterQuery={section1Query} />
             </div>
           </section>
 

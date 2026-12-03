@@ -19,7 +19,8 @@ import {
 } from '@/types/weekly-report'
 import { formatAdvisoryLine, formatAdvisorySummary, sortAdvisoryForReport } from '../advisory-format'
 import { formatDMY } from '../period'
-import type { MonthExportInput, WeekExportInput } from './markdown'
+import { formatMonthLabel, type MonthExportInput, type WeekExportInput } from './markdown'
+import { groupAdvisoryByType, mergeMonthWorkItems } from '../month-merge'
 import { isRedMark, parseTiptapDoc, type TiptapNode } from './tiptap-markdown'
 
 const DOCX_FONT = 'Times New Roman'
@@ -389,6 +390,18 @@ function createDocxDocument(children: Paragraph[]): Document {
                 },
               },
             },
+            {
+              level: 2,
+              format: LevelFormat.BULLET,
+              text: '+',
+              alignment: AlignmentType.LEFT,
+              style: {
+                run: { font: DOCX_FONT, size: DOCX_SIZE_HALF_POINTS },
+                paragraph: {
+                  indent: { left: convertInchesToTwip(1.05), hanging: convertInchesToTwip(0.2) },
+                },
+              },
+            },
           ],
         },
         {
@@ -436,21 +449,52 @@ export async function buildWeekDocx(input: WeekExportInput): Promise<Buffer> {
   return Buffer.isBuffer(out) ? out : Buffer.from(out)
 }
 
-export async function buildMonthDocx(input: MonthExportInput): Promise<Buffer> {
-  const allParagraphs: Paragraph[] = []
-  input.weeks.forEach(({ period, report, advisory }, idx) => {
-    if (idx > 0) {
-      allParagraphs.push(new Paragraph({ children: [] }))
-    }
-    const weekInput: WeekExportInput = {
-      week: report ? { ...period, ...report } : period,
-      advisory,
-      config: input.config,
-      includeRichSections: input.includeRichSections,
-    }
-    allParagraphs.push(...buildWeekParagraphs(weekInput))
+function bullet(text: string, level: 0 | 1 | 2, style: RunStyle = {}): Paragraph {
+  return new Paragraph({
+    numbering: { reference: BULLET_REF, level },
+    children: [makeRun(text, style)],
+    spacing: { after: 60 },
   })
-  const doc = createDocxDocument(allParagraphs)
+}
+
+/** Merged month summary — same structure as `monthToMarkdown` (not split by week). */
+function buildMonthParagraphs(input: MonthExportInput): Paragraph[] {
+  const { month, weeks, config } = input
+  const unitHeading = config.unitHeading || DEFAULT_WEEKLY_REPORT_CONFIG.unitHeading
+  const paragraphs: Paragraph[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [makeRun(`Tổng hợp giao ban tháng ${formatMonthLabel(month)}`, { bold: true })],
+      spacing: { after: 80 },
+    }),
+    new Paragraph({ children: [makeRun(unitHeading, { bold: true })], spacing: { after: 60 } }),
+    new Paragraph({
+      children: [makeRun('Tình hình thực hiện nhiệm vụ trong tháng:', { bold: true })],
+      spacing: { after: 60 },
+    }),
+  ]
+
+  for (const item of mergeMonthWorkItems(weeks.map((w) => ({ workItems: w.report?.workItems })))) {
+    if (item.text) paragraphs.push(bullet(item.text, 0, { highlight: item.highlight }))
+    for (const child of item.children) {
+      paragraphs.push(bullet(child.text, item.text ? 1 : 0, { highlight: child.highlight }))
+    }
+  }
+
+  const allAdvisory = weeks.flatMap((w) => w.advisory)
+  paragraphs.push(bullet(formatAdvisorySummary(allAdvisory, config.docTypes), 0))
+  for (const group of groupAdvisoryByType(allAdvisory, config.docTypes)) {
+    paragraphs.push(bullet(`${group.label} (${group.docs.length}):`, 1, { bold: true }))
+    for (const doc of group.docs) {
+      const advLine = formatAdvisoryLine(doc)
+      if (advLine) paragraphs.push(bullet(advLine, 2, { highlight: doc.highlight }))
+    }
+  }
+  return paragraphs
+}
+
+export async function buildMonthDocx(input: MonthExportInput): Promise<Buffer> {
+  const doc = createDocxDocument(buildMonthParagraphs(input))
   const out = await Packer.toBuffer(doc)
   return Buffer.isBuffer(out) ? out : Buffer.from(out)
 }

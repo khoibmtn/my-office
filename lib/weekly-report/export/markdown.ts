@@ -11,6 +11,7 @@ import {
 import { formatAdvisoryLine, formatAdvisorySummary, sortAdvisoryForReport } from '../advisory-format'
 import { formatDMY } from '../period'
 import { tiptapToMarkdown } from './tiptap-markdown'
+import { groupAdvisoryByType, mergeMonthWorkItems } from '../month-merge'
 
 export interface WeekExportInput {
   week: WeeklyReport | (WeekPeriod & Partial<WeeklyReport>)
@@ -93,16 +94,41 @@ export function weekToMarkdown(input: WeekExportInput): string {
   return lines.join('\n')
 }
 
+export function formatMonthLabel(month: YearMonth): string {
+  const [y, m] = month.split('-')
+  return m && y ? `${m}/${y}` : month
+}
+
+/**
+ * Month summary (03/12/2026): one merged list for the whole month — not split by week.
+ * Work items in chronological order with repeated (routine) lines written once; advisory docs grouped
+ * by type, each type in advised-date order. Rich sections are per-meeting content and are not merged.
+ */
 export function monthToMarkdown(input: MonthExportInput): string {
-  return input.weeks
-    .map(({ period, report, advisory }) =>
-      weekToMarkdown({
-        week: report ? { ...period, ...report } : period,
-        advisory,
-        config: input.config,
-        includeRichSections: input.includeRichSections,
-      }),
-    )
-    .filter((block) => block !== '')
-    .join('\n\n')
+  const { month, weeks, config } = input
+  const unitHeading = config.unitHeading || DEFAULT_WEEKLY_REPORT_CONFIG.unitHeading
+  const lines: string[] = [
+    `Tổng hợp giao ban tháng ${formatMonthLabel(month)}`,
+    unitHeading,
+    'Tình hình thực hiện nhiệm vụ trong tháng:',
+  ]
+
+  for (const item of mergeMonthWorkItems(weeks.map((w) => ({ workItems: w.report?.workItems })))) {
+    if (item.text) lines.push(`- ${formatBulletText(item.text, item.highlight)}`)
+    for (const child of item.children) {
+      lines.push(`${item.text ? '  ' : ''}- ${formatBulletText(child.text, child.highlight)}`)
+    }
+  }
+
+  const allAdvisory = weeks.flatMap((w) => w.advisory)
+  lines.push(`- ${formatAdvisorySummary(allAdvisory, config.docTypes)}`)
+  for (const group of groupAdvisoryByType(allAdvisory, config.docTypes)) {
+    lines.push(`  - ${group.label} (${group.docs.length}):`)
+    for (const doc of group.docs) {
+      const advLine = formatAdvisoryLine(doc)
+      if (advLine) lines.push(`    - ${formatBulletText(advLine, doc.highlight)}`)
+    }
+  }
+
+  return lines.join('\n')
 }
