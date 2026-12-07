@@ -3,11 +3,20 @@
 import React, { useMemo, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { Timestamp } from 'firebase/firestore'
-import { CheckCircle2, FileText, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import {
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report/WeekHeader'
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
 import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
-import { GlobalSearchResults } from '@/components/weekly-report/GlobalSearchResults'
+import { WeeklySearchPanel } from '@/components/weekly-report/WeeklySearchPanel'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import {
@@ -25,10 +34,6 @@ import {
 import { newId } from '@/lib/weekly-report/outline'
 import { PrevNextWeekImport } from '@/components/weekly-report/PrevNextWeekImport'
 import { formatDMY } from '@/lib/weekly-report/period'
-import {
-  availableYears,
-  type SearchScope,
-} from '@/lib/weekly-report/global-search'
 import {
   DEFAULT_WEEKLY_REPORT_CONFIG,
   RICH_SECTION_LABELS,
@@ -460,12 +465,9 @@ export default function WeeklyReportDevPreviewPage() {
   }
 
   const [section1Query, setSection1Query] = useState('')
-  const [searchScope, setSearchScope] = useState<SearchScope>({ kind: 'week' })
+  const [pageTab, setPageTab] = useState<'weekly' | 'search'>('weekly')
   const [simulateAdvisoryError, setSimulateAdvisoryError] = useState(false)
   const [advisoryLoadKey, setAdvisoryLoadKey] = useState(0)
-  const [searchYears, setSearchYears] = useState<string[]>(() =>
-    availableYears([INITIAL_MOCK_REPORT, ...MOCK_OLDER_WEEKS], MOCK_ADVISORY),
-  )
   const [report, setReport] = useState<WeeklyReport>(INITIAL_MOCK_REPORT)
   const [saveStatus, setSaveStatus] = useState<SaveIndicatorStatus>('saved')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(() => new Date())
@@ -573,6 +575,48 @@ export default function WeeklyReportDevPreviewPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-3">
+      <div
+        role="tablist"
+        aria-label="Chế độ trang giao ban"
+        className="inline-flex w-full max-w-md gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pageTab === 'weekly'}
+          aria-controls="dev-preview-weekly-content"
+          onClick={() => setPageTab('weekly')}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+            pageTab === 'weekly'
+              ? 'bg-white text-blue-700 shadow-sm'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <ClipboardList className="h-4 w-4" />
+          Giao ban tuần
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pageTab === 'search'}
+          aria-controls="dev-preview-search-content"
+          onClick={() => setPageTab('search')}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+            pageTab === 'search'
+              ? 'bg-white text-blue-700 shadow-sm'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <Search className="h-4 w-4" />
+          Tìm kiếm
+        </button>
+      </div>
+
+      <div
+        id="dev-preview-weekly-content"
+        role="tabpanel"
+        className={pageTab === 'weekly' ? 'space-y-3' : 'hidden'}
+      >
       <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950 flex flex-wrap items-center justify-between gap-2">
         <div>
           <strong>Chế độ kiểm thử giao diện (dev-preview)</strong> — Dữ liệu giả, không cần đăng nhập, không ghi Firestore hay gọi mạng ngoài.
@@ -653,52 +697,13 @@ export default function WeeklyReportDevPreviewPage() {
               />
             </div>
 
-            <SectionSearchBox
-              value={section1Query}
-              onChange={setSection1Query}
-              scope={searchScope}
-              onScopeChange={setSearchScope}
-              years={searchYears}
-              currentYear={report.id.slice(0, 4)}
-            />
-
-            <button
-              type="button"
-              aria-pressed={simulateAdvisoryError}
-              onClick={() => {
-                setSimulateAdvisoryError((current) => !current)
-                setAdvisoryLoadKey((current) => current + 1)
-              }}
-              className={`inline-flex min-h-[44px] items-center rounded-lg border px-2.5 text-xs font-medium transition-colors sm:min-h-[28px] ${
-                simulateAdvisoryError
-                  ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              Mô phỏng lỗi tải tham mưu: {simulateAdvisoryError ? 'Bật' : 'Tắt'}
-            </button>
-
-            {searchScope.kind !== 'week' && (
-              <GlobalSearchResults
-                key={advisoryLoadKey}
-                query={section1Query}
-                scope={searchScope}
-                weeks={searchWeeks}
-                currentWeekId={report.id}
-                loadAdvisory={loadPreviewAdvisory}
-                onYearsChange={setSearchYears}
-                onClose={() => {
-                  setSection1Query('')
-                  setSearchScope({ kind: 'week' })
-                }}
-              />
-            )}
+            <SectionSearchBox value={section1Query} onChange={setSection1Query} />
 
             <WorkItemOutliner
               items={report.workItems}
               onChange={handleWorkItemsChange}
               editable={editable}
-              filterQuery={searchScope.kind === 'week' ? section1Query : ''}
+              filterQuery={section1Query}
             />
           </div>
 
@@ -896,6 +901,35 @@ export default function WeeklyReportDevPreviewPage() {
         weeks={[MOCK_PREV_WEEK, report]}
         onSave={handleSaveMeta}
       />
+      </div>
+
+      {pageTab === 'search' && (
+        <div id="dev-preview-search-content" role="tabpanel">
+          <WeeklySearchPanel
+            key={advisoryLoadKey}
+            weeks={searchWeeks}
+            currentWeekId={report.id}
+            loadAdvisory={loadPreviewAdvisory}
+            extraToolbar={
+              <button
+                type="button"
+                aria-pressed={simulateAdvisoryError}
+                onClick={() => {
+                  setSimulateAdvisoryError((current) => !current)
+                  setAdvisoryLoadKey((current) => current + 1)
+                }}
+                className={`inline-flex min-h-[44px] items-center rounded-lg border px-2.5 text-xs font-medium transition-colors sm:min-h-[28px] ${
+                  simulateAdvisoryError
+                    ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                Mô phỏng lỗi tải tham mưu: {simulateAdvisoryError ? 'Bật' : 'Tắt'}
+              </button>
+            }
+          />
+        </div>
+      )}
     </div>
   )
 }

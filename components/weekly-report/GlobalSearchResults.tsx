@@ -26,7 +26,8 @@ export interface GlobalSearchResultsProps {
   currentWeekId: string
   loadAdvisory?: () => Promise<AdvisoryDoc[]>
   onYearsChange?: (years: string[]) => void
-  onClose: () => void
+  onClose?: () => void
+  fill?: boolean
 }
 
 const RESULT_LIMIT = 300
@@ -69,6 +70,7 @@ export function GlobalSearchResults({
   loadAdvisory: loadAdvisoryProp,
   onYearsChange,
   onClose,
+  fill = false,
 }: GlobalSearchResultsProps) {
   const [debouncedQuery, setDebouncedQuery] = useState(query)
   const [advisory, setAdvisory] = useState<AdvisoryDoc[]>([])
@@ -154,20 +156,24 @@ export function GlobalSearchResults({
   return (
     <section
       aria-label="Kết quả tìm kiếm giao ban"
-      className="max-h-[60vh] overflow-y-auto rounded-xl border border-slate-300 bg-white shadow-sm"
+      className={`rounded-xl border border-slate-300 bg-white shadow-sm ${
+        fill ? '' : 'max-h-[60vh] overflow-y-auto'
+      }`}
     >
       <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4">
         <p className="text-sm text-slate-700">
           <strong className="text-slate-950">{totalHits} kết quả</strong> trong{' '}
           <strong className="text-slate-950">{groups.length} tuần</strong> · {label}
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 sm:min-h-[32px]"
-        >
-          Đóng
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950 sm:min-h-[32px]"
+          >
+            Đóng
+          </button>
+        )}
       </div>
 
       <div className="space-y-3 p-3 sm:p-4">

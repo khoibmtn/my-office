@@ -1,14 +1,16 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardList,
   Loader2,
   Plus,
   RotateCcw,
+  Search,
   ShieldAlert,
   Trash2,
   X,
@@ -32,7 +34,7 @@ import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
 import { AdvisoryList } from '@/components/weekly-report/AdvisoryList'
 import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
-import { GlobalSearchResults } from '@/components/weekly-report/GlobalSearchResults'
+import { WeeklySearchPanel } from '@/components/weekly-report/WeeklySearchPanel'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import { WeeklyStatsPanel } from '@/components/weekly-report/WeeklyStatsPanel'
@@ -46,10 +48,6 @@ import {
   type RichSectionKey,
   type WorkItem,
 } from '@/types/weekly-report'
-import {
-  availableYears,
-  type SearchScope,
-} from '@/lib/weekly-report/global-search'
 
 const DEBOUNCE_MS = 1500
 const EMPTY_RICH_DOC_JSON = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] })
@@ -72,46 +70,20 @@ interface PendingRichPayload {
   plainText: string
 }
 
-const GLOBAL_SEARCH_STORAGE_KEY = 'weeklyReport.globalSearch'
-
-function readSavedGlobalSearch(): { query: string; scope: SearchScope } | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.sessionStorage.getItem(GLOBAL_SEARCH_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as {
-      query?: unknown
-      scope?: { kind?: unknown; year?: unknown }
-    }
-    if (typeof parsed.query !== 'string' || !parsed.scope) return null
-    if (parsed.scope.kind === 'all') {
-      return { query: parsed.query, scope: { kind: 'all' } }
-    }
-    if (
-      parsed.scope.kind === 'year' &&
-      typeof parsed.scope.year === 'string' &&
-      /^\d{4}$/.test(parsed.scope.year)
-    ) {
-      return {
-        query: parsed.query,
-        scope: { kind: 'year', year: parsed.scope.year },
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
 function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
   const { report, loading, error, carriedCount } = useWeeklyReport(weekId)
   const { weeks } = useWeeks()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const pageTab = searchParams.get('tab') === 'search' ? 'search' : 'weekly'
+  // Native history API: Next 14.2 syncs useSearchParams without a server round trip,
+  // so switching tabs never refetches or hard-reloads the page (unsaved edits stay mounted).
+  const setPageTab = (tab: 'weekly' | 'search') => {
+    const url = tab === 'search' ? `/weekly-reports/${weekId}?tab=search` : `/weekly-reports/${weekId}`
+    window.history.replaceState(null, '', url)
+  }
   const [activeTab, setActiveTab] = useState<'content' | 'stats'>('content')
   const [section1Query, setSection1Query] = useState('')
-  const [searchScope, setSearchScope] = useState<SearchScope>({ kind: 'week' })
-  const [searchYears, setSearchYears] = useState<string[]>([])
-  const [searchStateReady, setSearchStateReady] = useState(false)
   const { config } = useWeeklyReportConfig()
 
   const [workItems, setWorkItems] = useState<WorkItem[]>([])
@@ -135,39 +107,6 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
   const [removingSection, setRemovingSection] = useState(false)
   const [carriedToastCount, setCarriedToastCount] = useState<number>(0)
   const [hasPendingDirty, setHasPendingDirty] = useState(false)
-
-  useEffect(() => {
-    const saved = readSavedGlobalSearch()
-    if (saved) {
-      setSection1Query(saved.query)
-      setSearchScope(saved.scope)
-    }
-    setSearchStateReady(true)
-  }, [])
-
-  useEffect(() => {
-    if (!searchStateReady || typeof window === 'undefined') return
-    try {
-      if (searchScope.kind === 'week') {
-        window.sessionStorage.removeItem(GLOBAL_SEARCH_STORAGE_KEY)
-      } else {
-        window.sessionStorage.setItem(
-          GLOBAL_SEARCH_STORAGE_KEY,
-          JSON.stringify({ query: section1Query, scope: searchScope }),
-        )
-      }
-    } catch {
-      // Ignore unavailable or full session storage; search remains usable in memory.
-    }
-  }, [searchScope, section1Query, searchStateReady])
-
-  useEffect(() => {
-    setSearchYears((currentYears) =>
-      [...new Set([...currentYears, ...availableYears(weeks, [])])].sort((a, b) =>
-        b.localeCompare(a),
-      ),
-    )
-  }, [weeks])
 
   const initializedWeekRef = useRef<string | null>(null)
   // Rich editors must only mount after the week's sections are loaded into state,
@@ -586,6 +525,48 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-3">
+      <div
+        role="tablist"
+        aria-label="Chế độ trang giao ban"
+        className="inline-flex w-full max-w-md gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pageTab === 'weekly'}
+          aria-controls="weekly-report-content"
+          onClick={() => setPageTab('weekly')}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+            pageTab === 'weekly'
+              ? 'bg-white text-blue-700 shadow-sm'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <ClipboardList className="h-4 w-4" />
+          Giao ban tuần
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pageTab === 'search'}
+          aria-controls="weekly-report-search"
+          onClick={() => setPageTab('search')}
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+            pageTab === 'search'
+              ? 'bg-white text-blue-700 shadow-sm'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <Search className="h-4 w-4" />
+          Tìm kiếm
+        </button>
+      </div>
+
+      <div
+        id="weekly-report-content"
+        role="tabpanel"
+        className={pageTab === 'weekly' ? 'space-y-3' : 'hidden'}
+      >
       {/* Toast mang việc thường xuyên */}
       {carriedToastCount > 0 && (
         <div
@@ -688,39 +669,13 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
                 />
               </div>
 
-              <SectionSearchBox
-                value={section1Query}
-                onChange={setSection1Query}
-                scope={searchScope}
-                onScopeChange={setSearchScope}
-                years={searchYears}
-                currentYear={weekId.slice(0, 4)}
-              />
-
-              {searchScope.kind !== 'week' && (
-                <GlobalSearchResults
-                  query={section1Query}
-                  scope={searchScope}
-                  weeks={weeks}
-                  currentWeekId={weekId}
-                  onYearsChange={setSearchYears}
-                  onClose={() => {
-                    try {
-                      window.sessionStorage.removeItem(GLOBAL_SEARCH_STORAGE_KEY)
-                    } catch {
-                      // Ignore unavailable session storage.
-                    }
-                    setSection1Query('')
-                    setSearchScope({ kind: 'week' })
-                  }}
-                />
-              )}
+              <SectionSearchBox value={section1Query} onChange={setSection1Query} />
 
               <WorkItemOutliner
                 items={workItems}
                 onChange={handleWorkItemsChange}
                 editable={editable}
-                filterQuery={searchScope.kind === 'week' ? section1Query : ''}
+                filterQuery={section1Query}
               />
             </div>
 
@@ -728,7 +683,7 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
               <AdvisoryList
                 weekId={weekId}
                 editable={editable}
-                filterQuery={searchScope.kind === 'week' ? section1Query : ''}
+                filterQuery={section1Query}
               />
             </div>
           </section>
@@ -942,6 +897,13 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
           ? Nội dung đang có trong mục này sẽ bị xoá khỏi tuần giao ban.
         </p>
       </ResponsiveModal>
+      </div>
+
+      {pageTab === 'search' && (
+        <div id="weekly-report-search" role="tabpanel">
+          <WeeklySearchPanel weeks={weeks} currentWeekId={weekId} />
+        </div>
+      )}
     </div>
   )
 }
@@ -1004,5 +966,16 @@ export default function WeeklyReportDetailPage() {
     )
   }
 
-  return <WeeklyReportWorkspace weekId={weekId} />
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-6 text-sm text-slate-600">
+          <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+          <p>Đang tải trang giao ban…</p>
+        </div>
+      }
+    >
+      <WeeklyReportWorkspace weekId={weekId} />
+    </Suspense>
+  )
 }
