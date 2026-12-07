@@ -32,6 +32,7 @@ import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
 import { AdvisoryList } from '@/components/weekly-report/AdvisoryList'
 import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
+import { GlobalSearchResults } from '@/components/weekly-report/GlobalSearchResults'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import { WeeklyStatsPanel } from '@/components/weekly-report/WeeklyStatsPanel'
@@ -45,6 +46,10 @@ import {
   type RichSectionKey,
   type WorkItem,
 } from '@/types/weekly-report'
+import {
+  availableYears,
+  type SearchScope,
+} from '@/lib/weekly-report/global-search'
 
 const DEBOUNCE_MS = 1500
 const EMPTY_RICH_DOC_JSON = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] })
@@ -67,12 +72,46 @@ interface PendingRichPayload {
   plainText: string
 }
 
+const GLOBAL_SEARCH_STORAGE_KEY = 'weeklyReport.globalSearch'
+
+function readSavedGlobalSearch(): { query: string; scope: SearchScope } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(GLOBAL_SEARCH_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as {
+      query?: unknown
+      scope?: { kind?: unknown; year?: unknown }
+    }
+    if (typeof parsed.query !== 'string' || !parsed.scope) return null
+    if (parsed.scope.kind === 'all') {
+      return { query: parsed.query, scope: { kind: 'all' } }
+    }
+    if (
+      parsed.scope.kind === 'year' &&
+      typeof parsed.scope.year === 'string' &&
+      /^\d{4}$/.test(parsed.scope.year)
+    ) {
+      return {
+        query: parsed.query,
+        scope: { kind: 'year', year: parsed.scope.year },
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
   const { report, loading, error, carriedCount } = useWeeklyReport(weekId)
   const { weeks } = useWeeks()
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'content' | 'stats'>('content')
   const [section1Query, setSection1Query] = useState('')
+  const [searchScope, setSearchScope] = useState<SearchScope>({ kind: 'week' })
+  const [searchYears, setSearchYears] = useState<string[]>([])
+  const [searchStateReady, setSearchStateReady] = useState(false)
   const { config } = useWeeklyReportConfig()
 
   const [workItems, setWorkItems] = useState<WorkItem[]>([])
@@ -96,6 +135,39 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
   const [removingSection, setRemovingSection] = useState(false)
   const [carriedToastCount, setCarriedToastCount] = useState<number>(0)
   const [hasPendingDirty, setHasPendingDirty] = useState(false)
+
+  useEffect(() => {
+    const saved = readSavedGlobalSearch()
+    if (saved) {
+      setSection1Query(saved.query)
+      setSearchScope(saved.scope)
+    }
+    setSearchStateReady(true)
+  }, [])
+
+  useEffect(() => {
+    if (!searchStateReady || typeof window === 'undefined') return
+    try {
+      if (searchScope.kind === 'week') {
+        window.sessionStorage.removeItem(GLOBAL_SEARCH_STORAGE_KEY)
+      } else {
+        window.sessionStorage.setItem(
+          GLOBAL_SEARCH_STORAGE_KEY,
+          JSON.stringify({ query: section1Query, scope: searchScope }),
+        )
+      }
+    } catch {
+      // Ignore unavailable or full session storage; search remains usable in memory.
+    }
+  }, [searchScope, section1Query, searchStateReady])
+
+  useEffect(() => {
+    setSearchYears((currentYears) =>
+      [...new Set([...currentYears, ...availableYears(weeks, [])])].sort((a, b) =>
+        b.localeCompare(a),
+      ),
+    )
+  }, [weeks])
 
   const initializedWeekRef = useRef<string | null>(null)
   // Rich editors must only mount after the week's sections are loaded into state,
@@ -616,18 +688,48 @@ function WeeklyReportWorkspace({ weekId }: { weekId: string }) {
                 />
               </div>
 
-              <SectionSearchBox value={section1Query} onChange={setSection1Query} />
+              <SectionSearchBox
+                value={section1Query}
+                onChange={setSection1Query}
+                scope={searchScope}
+                onScopeChange={setSearchScope}
+                years={searchYears}
+                currentYear={weekId.slice(0, 4)}
+              />
+
+              {searchScope.kind !== 'week' && (
+                <GlobalSearchResults
+                  query={section1Query}
+                  scope={searchScope}
+                  weeks={weeks}
+                  currentWeekId={weekId}
+                  onYearsChange={setSearchYears}
+                  onClose={() => {
+                    try {
+                      window.sessionStorage.removeItem(GLOBAL_SEARCH_STORAGE_KEY)
+                    } catch {
+                      // Ignore unavailable session storage.
+                    }
+                    setSection1Query('')
+                    setSearchScope({ kind: 'week' })
+                  }}
+                />
+              )}
 
               <WorkItemOutliner
                 items={workItems}
                 onChange={handleWorkItemsChange}
                 editable={editable}
-                filterQuery={section1Query}
+                filterQuery={searchScope.kind === 'week' ? section1Query : ''}
               />
             </div>
 
             <div className="border-t border-slate-200 pt-4">
-              <AdvisoryList weekId={weekId} editable={editable} filterQuery={section1Query} />
+              <AdvisoryList
+                weekId={weekId}
+                editable={editable}
+                filterQuery={searchScope.kind === 'week' ? section1Query : ''}
+              />
             </div>
           </section>
 

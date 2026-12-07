@@ -7,6 +7,7 @@ import { CheckCircle2, FileText, Plus, RotateCcw, Trash2, X } from 'lucide-react
 import { WeekHeader, type SaveIndicatorStatus } from '@/components/weekly-report/WeekHeader'
 import { WorkItemOutliner } from '@/components/weekly-report/WorkItemOutliner'
 import { SectionSearchBox } from '@/components/weekly-report/SectionSearchBox'
+import { GlobalSearchResults } from '@/components/weekly-report/GlobalSearchResults'
 import { TaskSuggestions } from '@/components/weekly-report/TaskSuggestions'
 import { RichEditor } from '@/components/weekly-report/RichEditor'
 import {
@@ -24,6 +25,10 @@ import {
 import { newId } from '@/lib/weekly-report/outline'
 import { PrevNextWeekImport } from '@/components/weekly-report/PrevNextWeekImport'
 import { formatDMY } from '@/lib/weekly-report/period'
+import {
+  availableYears,
+  type SearchScope,
+} from '@/lib/weekly-report/global-search'
 import {
   DEFAULT_WEEKLY_REPORT_CONFIG,
   RICH_SECTION_LABELS,
@@ -143,8 +148,32 @@ const INITIAL_MOCK_REPORT: WeeklyReport = {
       plainText: 'Tổ chức giao ban chuyên môn liên khoa.\nTổng hợp báo cáo công tác tháng 11.',
       updatedAt: NOW_TS,
     },
-    proposedSchedule: null,
-    deputyOpinions: null,
+    proposedSchedule: {
+      docJson: JSON.stringify({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Đề xuất đào tạo lịch trực tại phòng KHTH.' }],
+          },
+        ],
+      }),
+      plainText: 'Đề xuất đào tạo lịch trực tại phòng KHTH.',
+      updatedAt: NOW_TS,
+    },
+    deputyOpinions: {
+      docJson: JSON.stringify({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'PGĐ lưu ý đào tạo nhân lực KSK NVQS.' }],
+          },
+        ],
+      }),
+      plainText: 'PGĐ lưu ý đào tạo nhân lực KSK NVQS.',
+      updatedAt: NOW_TS,
+    },
   },
   statsSnapshotJson: null,
   statsFetchedAt: null,
@@ -152,6 +181,131 @@ const INITIAL_MOCK_REPORT: WeeklyReport = {
   createdAt: NOW_TS,
   updatedAt: NOW_TS,
 }
+
+function mockRichSection(plainText: string) {
+  return {
+    docJson: JSON.stringify({
+      type: 'doc',
+      content: plainText.split('\n').map((text) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      })),
+    }),
+    plainText,
+    updatedAt: NOW_TS,
+  }
+}
+
+const MOCK_OLDER_WEEKS: WeeklyReport[] = [
+  {
+    ...INITIAL_MOCK_REPORT,
+    id: '2026-10-16',
+    meetingDate: '2026-10-16',
+    periodStart: '2026-10-09',
+    periodEnd: '2026-10-15',
+    reportMonth: '2026-10',
+    status: 'finalized',
+    finalizedAt: NOW_TS,
+    workItems: [
+      {
+        id: 'work-2026-10',
+        text: 'Triển khai đào tạo liên tục cho nhân viên mới',
+        highlight: false,
+        pinned: false,
+        order: 0,
+        source: 'manual',
+        taskId: null,
+        children: [
+          {
+            id: 'work-2026-10-child',
+            text: 'Kiểm tra KSK NVQS tại khoa Nội',
+            highlight: true,
+            order: 0,
+          },
+        ],
+      },
+    ],
+    sections: {
+      opinions: mockRichSection('Thống nhất kế hoạch đào tạo trong tháng 10.'),
+      nextWeek: mockRichSection('Tiếp tục rà soát KSK NVQS.'),
+      proposedSchedule: null,
+      deputyOpinions: null,
+    },
+    carriedFromWeekId: null,
+  },
+  {
+    ...INITIAL_MOCK_REPORT,
+    id: '2025-12-19',
+    meetingDate: '2025-12-19',
+    periodStart: '2025-12-12',
+    periodEnd: '2025-12-18',
+    reportMonth: '2025-12',
+    status: 'finalized',
+    finalizedAt: NOW_TS,
+    workItems: [
+      {
+        id: 'work-2025-12',
+        text: 'Tổng kết công tác KSK NVQS năm 2025',
+        highlight: false,
+        pinned: false,
+        order: 0,
+        source: 'manual',
+        taskId: null,
+        children: [
+          {
+            id: 'work-2025-12-child',
+            text: 'Hoàn thiện hồ sơ đào tạo chuyên môn',
+            highlight: false,
+            order: 0,
+          },
+        ],
+      },
+    ],
+    sections: {
+      opinions: mockRichSection('Giao phòng KHTH tổng hợp báo cáo đào tạo.'),
+      nextWeek: mockRichSection('Dự thảo kế hoạch KSK NVQS năm 2026.'),
+      proposedSchedule: null,
+      deputyOpinions: null,
+    },
+    carriedFromWeekId: null,
+  },
+  {
+    ...INITIAL_MOCK_REPORT,
+    id: '2025-06-06',
+    meetingDate: '2025-06-06',
+    periodStart: '2025-05-30',
+    periodEnd: '2025-06-05',
+    reportMonth: '2025-06',
+    status: 'finalized',
+    finalizedAt: NOW_TS,
+    workItems: [
+      {
+        id: 'work-2025-06',
+        text: 'Chuẩn bị hồ sơ KSK NVQS đợt 2',
+        highlight: false,
+        pinned: false,
+        order: 0,
+        source: 'manual',
+        taskId: null,
+        children: [
+          {
+            id: 'work-2025-06-child',
+            text: 'Rà soát danh sách đào tạo liên tục',
+            highlight: false,
+            order: 0,
+          },
+        ],
+      },
+    ],
+    sections: {
+      opinions: mockRichSection('Cần bổ sung nhân lực cho công tác KSK.'),
+      nextWeek: mockRichSection('Tiếp tục triển khai đào tạo liên tục.'),
+      proposedSchedule: null,
+      deputyOpinions: null,
+    },
+    carriedFromWeekId: null,
+  },
+]
 
 // "3. Tuần tới" of the mock previous week (dev-preview only)
 const MOCK_PREV_NEXT_WEEK = JSON.stringify({
@@ -217,6 +371,25 @@ const MOCK_ADVISORY: AdvisoryDoc[] = [
     note: '',
     highlight: true,
     order: 1,
+    taskId: null,
+    createdAt: NOW_TS,
+    updatedAt: NOW_TS,
+  },
+  {
+    id: 'adv-3',
+    type: 'KH',
+    title: 'Kế hoạch đào tạo liên tục năm 2025',
+    docNumber: '72/KH-KHTH',
+    advisedDate: '2025-12-15',
+    weekId: '2025-12-19',
+    weekIdOverridden: false,
+    sourceDocumentIds: [],
+    sourceSnapshot: [],
+    draftLink: null,
+    draftDriveFileId: null,
+    note: 'KSK NVQS được ưu tiên trong quý I.',
+    highlight: false,
+    order: 0,
     taskId: null,
     createdAt: NOW_TS,
     updatedAt: NOW_TS,
@@ -287,6 +460,12 @@ export default function WeeklyReportDevPreviewPage() {
   }
 
   const [section1Query, setSection1Query] = useState('')
+  const [searchScope, setSearchScope] = useState<SearchScope>({ kind: 'week' })
+  const [simulateAdvisoryError, setSimulateAdvisoryError] = useState(false)
+  const [advisoryLoadKey, setAdvisoryLoadKey] = useState(0)
+  const [searchYears, setSearchYears] = useState<string[]>(() =>
+    availableYears([INITIAL_MOCK_REPORT, ...MOCK_OLDER_WEEKS], MOCK_ADVISORY),
+  )
   const [report, setReport] = useState<WeeklyReport>(INITIAL_MOCK_REPORT)
   const [saveStatus, setSaveStatus] = useState<SaveIndicatorStatus>('saved')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(() => new Date())
@@ -294,7 +473,18 @@ export default function WeeklyReportDevPreviewPage() {
   const [readMode, setReadMode] = useState(false)
   const [showCarriedToast, setShowCarriedToast] = useState(true)
 
-  const sortedAdvisory = useMemo(() => sortAdvisory(MOCK_ADVISORY), [])
+  const loadPreviewAdvisory = useMemo(
+    () => async () => {
+      if (simulateAdvisoryError) throw new Error('Lỗi tải tham mưu mô phỏng.')
+      return MOCK_ADVISORY
+    },
+    [simulateAdvisoryError],
+  )
+  const searchWeeks = useMemo(() => [report, ...MOCK_OLDER_WEEKS], [report])
+  const sortedAdvisory = useMemo(
+    () => sortAdvisory(MOCK_ADVISORY.filter((doc) => doc.weekId === report.id)),
+    [report.id],
+  )
   const advisorySummary = useMemo(
     () => formatAdvisorySummary(sortedAdvisory, DEFAULT_WEEKLY_REPORT_CONFIG.docTypes),
     [sortedAdvisory],
@@ -463,13 +653,52 @@ export default function WeeklyReportDevPreviewPage() {
               />
             </div>
 
-            <SectionSearchBox value={section1Query} onChange={setSection1Query} />
+            <SectionSearchBox
+              value={section1Query}
+              onChange={setSection1Query}
+              scope={searchScope}
+              onScopeChange={setSearchScope}
+              years={searchYears}
+              currentYear={report.id.slice(0, 4)}
+            />
+
+            <button
+              type="button"
+              aria-pressed={simulateAdvisoryError}
+              onClick={() => {
+                setSimulateAdvisoryError((current) => !current)
+                setAdvisoryLoadKey((current) => current + 1)
+              }}
+              className={`inline-flex min-h-[44px] items-center rounded-lg border px-2.5 text-xs font-medium transition-colors sm:min-h-[28px] ${
+                simulateAdvisoryError
+                  ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Mô phỏng lỗi tải tham mưu: {simulateAdvisoryError ? 'Bật' : 'Tắt'}
+            </button>
+
+            {searchScope.kind !== 'week' && (
+              <GlobalSearchResults
+                key={advisoryLoadKey}
+                query={section1Query}
+                scope={searchScope}
+                weeks={searchWeeks}
+                currentWeekId={report.id}
+                loadAdvisory={loadPreviewAdvisory}
+                onYearsChange={setSearchYears}
+                onClose={() => {
+                  setSection1Query('')
+                  setSearchScope({ kind: 'week' })
+                }}
+              />
+            )}
 
             <WorkItemOutliner
               items={report.workItems}
               onChange={handleWorkItemsChange}
               editable={editable}
-              filterQuery={section1Query}
+              filterQuery={searchScope.kind === 'week' ? section1Query : ''}
             />
           </div>
 
