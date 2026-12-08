@@ -112,13 +112,8 @@ export function WeeklySearchPanel({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-      <header className="space-y-1">
-        <h2 className="text-base font-bold text-slate-900">Tìm kiếm trong giao ban</h2>
-        <p className="text-sm text-slate-600">
-          Tìm công việc, ý kiến, tuần tới, văn bản tham mưu… theo từ khoá; kết quả nhóm theo tuần.
-        </p>
-      </header>
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <h2 className="sr-only">Tìm kiếm trong giao ban</h2>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
@@ -140,7 +135,7 @@ export function WeeklySearchPanel({
             }}
             placeholder="Tìm trong công việc, ý kiến, tuần tới, văn bản tham mưu…"
             aria-label="Tìm trong toàn bộ giao ban"
-            className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-h-[44px] sm:min-h-[34px] rounded-lg border border-slate-300 bg-white pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
@@ -148,7 +143,7 @@ export function WeeklySearchPanel({
               onClick={clearSearch}
               aria-label="Xoá từ khoá tìm kiếm"
               title="Xoá tìm kiếm (Esc)"
-              className="absolute right-1 top-1/2 inline-flex min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="absolute right-1 top-1/2 inline-flex min-h-[40px] min-w-[40px] sm:min-h-[28px] sm:min-w-[28px] -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
             </button>
@@ -166,7 +161,7 @@ export function WeeklySearchPanel({
             }
           }}
           aria-label="Phạm vi tìm"
-          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 sm:h-9 sm:w-auto sm:min-w-[170px]"
+          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 sm:min-h-[34px] sm:w-auto sm:min-w-[150px]"
         >
           {yearOptions.map((year) => (
             <option key={year} value={`year:${year}`}>
@@ -177,21 +172,7 @@ export function WeeklySearchPanel({
         </select>
       </div>
 
-      {(extraToolbar || query) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>{extraToolbar}</div>
-          {query && (
-            <button
-              type="button"
-              onClick={clearSearch}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-[32px]"
-            >
-              <X className="h-3.5 w-3.5" />
-              Xoá tìm kiếm
-            </button>
-          )}
-        </div>
-      )}
+      {extraToolbar && <div>{extraToolbar}</div>}
 
       <GlobalSearchResults
         query={query}

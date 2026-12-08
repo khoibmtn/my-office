@@ -23,6 +23,8 @@ import { WeekPicker } from './WeekPicker'
 
 const iconNav =
   'inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white min-h-[44px] sm:min-h-[32px] min-w-[44px] sm:min-w-[32px] sm:min-h-[32px] sm:min-w-[32px] text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors'
+const textNav =
+  'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 min-h-[44px] sm:min-h-[32px] text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors'
 
 export type SaveIndicatorStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -85,27 +87,44 @@ export function WeekHeader({
   return (
     <header className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Điều hướng tuần: ‹ [lịch chọn tuần] › */}
-        <div className="flex items-center gap-1.5">
-          {isPreview ? (
-            <span aria-disabled className={`${iconNav} opacity-40`} title="Tuần trước"><ChevronLeft className="h-4 w-4" /></span>
-          ) : (
-            <Link href={`/weekly-reports/${prevWeekId}`} className={iconNav} aria-label="Tuần trước" title="Tuần trước">
-              <ChevronLeft className="h-4 w-4" />
+        {/* Điều hướng tuần: ‹ [lịch chọn tuần] › [Tuần hiện tại] */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
+            {isPreview ? (
+              <span aria-disabled className={`${iconNav} opacity-40`} title="Tuần trước"><ChevronLeft className="h-4 w-4" /></span>
+            ) : (
+              <Link href={`/weekly-reports/${prevWeekId}`} className={iconNav} aria-label="Tuần trước" title="Tuần trước">
+                <ChevronLeft className="h-4 w-4" />
+              </Link>
+            )}
+            <WeekPicker
+              weekId={report.id}
+              weeks={weeks}
+              onSelect={onSelectWeek}
+              label={`Giao ban ${formatDMY(report.meetingDate)}`}
+            />
+            {isPreview ? (
+              <span aria-disabled className={`${iconNav} opacity-40`} title="Tuần sau"><ChevronRight className="h-4 w-4" /></span>
+            ) : (
+              <Link href={`/weekly-reports/${nextWeekId}`} className={iconNav} aria-label="Tuần sau" title="Tuần sau">
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
+          {currentWeekHref && !isPreview ? (
+            <Link href={currentWeekHref} className={textNav} title="Về tuần giao ban hiện tại">
+              <CalendarRange className="h-4 w-4 text-emerald-600" />
+              <span>Tuần hiện tại</span>
             </Link>
-          )}
-          <WeekPicker
-            weekId={report.id}
-            weeks={weeks}
-            onSelect={onSelectWeek}
-            label={`Giao ban ${formatDMY(report.meetingDate)}`}
-          />
-          {isPreview ? (
-            <span aria-disabled className={`${iconNav} opacity-40`} title="Tuần sau"><ChevronRight className="h-4 w-4" /></span>
           ) : (
-            <Link href={`/weekly-reports/${nextWeekId}`} className={iconNav} aria-label="Tuần sau" title="Tuần sau">
-              <ChevronRight className="h-4 w-4" />
-            </Link>
+            <span
+              aria-disabled="true"
+              className={`${textNav} pointer-events-none opacity-50`}
+              title="Đang ở tuần giao ban hiện tại"
+            >
+              <CalendarRange className="h-4 w-4" />
+              <span>Tuần hiện tại</span>
+            </span>
           )}
         </div>
 
@@ -256,18 +275,6 @@ export function WeekHeader({
 
                 {!isPreview && (
                   <>
-                    {currentWeekHref && (
-                      <DropdownMenu.Item asChild>
-                        <Link
-                          href={currentWeekHref}
-                          className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-1.5 min-h-[44px] sm:min-h-[32px] text-slate-800 outline-none hover:bg-slate-100 focus:bg-slate-100"
-                        >
-                          <CalendarRange className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Về tuần hiện tại</span>
-                        </Link>
-                      </DropdownMenu.Item>
-                    )}
-
                     <DropdownMenu.Separator className="my-1 h-px bg-slate-100" />
 
                     <DropdownMenu.Item asChild>

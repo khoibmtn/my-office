@@ -578,7 +578,7 @@ export default function WeeklyReportDevPreviewPage() {
       <div
         role="tablist"
         aria-label="Chế độ trang giao ban"
-        className="inline-flex w-full max-w-md gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+        className="flex w-full gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 sm:inline-flex sm:w-auto"
       >
         <button
           type="button"
@@ -586,7 +586,7 @@ export default function WeeklyReportDevPreviewPage() {
           aria-selected={pageTab === 'weekly'}
           aria-controls="dev-preview-weekly-content"
           onClick={() => setPageTab('weekly')}
-          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:min-h-[30px] sm:flex-none ${
             pageTab === 'weekly'
               ? 'bg-white text-blue-700 shadow-sm'
               : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
@@ -601,7 +601,7 @@ export default function WeeklyReportDevPreviewPage() {
           aria-selected={pageTab === 'search'}
           aria-controls="dev-preview-search-content"
           onClick={() => setPageTab('search')}
-          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:min-h-[36px] ${
+          className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:min-h-[30px] sm:flex-none ${
             pageTab === 'search'
               ? 'bg-white text-blue-700 shadow-sm'
               : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'

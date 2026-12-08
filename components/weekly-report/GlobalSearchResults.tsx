@@ -156,11 +156,15 @@ export function GlobalSearchResults({
   return (
     <section
       aria-label="Kết quả tìm kiếm giao ban"
-      className={`rounded-xl border border-slate-300 bg-white shadow-sm ${
-        fill ? '' : 'max-h-[60vh] overflow-y-auto'
-      }`}
+      className={
+        fill ? '' : 'max-h-[60vh] overflow-y-auto rounded-xl border border-slate-300 bg-white shadow-sm'
+      }
     >
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 ${
+          fill ? 'pb-2' : 'sticky top-0 z-10 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4'
+        }`}
+      >
         <p className="text-sm text-slate-700">
           <strong className="text-slate-950">{totalHits} kết quả</strong> trong{' '}
           <strong className="text-slate-950">{groups.length} tuần</strong> · {label}
@@ -176,7 +180,7 @@ export function GlobalSearchResults({
         )}
       </div>
 
-      <div className="space-y-3 p-3 sm:p-4">
+      <div className={fill ? 'space-y-2 pt-2' : 'space-y-3 p-3 sm:p-4'}>
         {advisoryPending && (
           <div className="flex items-center gap-2 text-sm text-slate-500" role="status">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
@@ -194,11 +198,11 @@ export function GlobalSearchResults({
         )}
 
         {debouncedQuery.trim() === '' ? (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-sm text-slate-600">
+          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-sm text-slate-600">
             Gõ từ khoá để tìm trong công việc, ý kiến, tuần tới và văn bản tham mưu của {label}.
           </p>
         ) : tokens.length === 0 || (!advisoryPending && totalHits === 0) ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-sm text-slate-600">
+          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-sm text-slate-600">
             <p className="font-medium text-slate-800">
               Không tìm thấy nội dung khớp «{debouncedQuery.trim()}» trong {label}.
             </p>
@@ -227,7 +231,7 @@ export function GlobalSearchResults({
               key={group.weekId}
               className="overflow-hidden rounded-lg border border-slate-200"
             >
-              <div className="flex flex-col gap-1 bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-0.5 bg-slate-50 px-3 py-1.5 sm:flex-row sm:items-center sm:justify-between">
                 <Link
                   href={`/weekly-reports/${group.weekId}`}
                   className="text-sm font-semibold text-blue-700 hover:text-blue-900 hover:underline"
@@ -248,28 +252,28 @@ export function GlobalSearchResults({
                 {visibleHits.map((hit, index) => (
                   <li
                     key={`${hit.kind}-${hit.advisoryId ?? index}-${index}`}
-                    className="py-2.5"
+                    className="py-1.5"
                   >
                     <div className="flex items-start gap-2">
-                      <span className="mt-0.5 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      <span className="mt-px shrink-0 rounded bg-slate-100 px-1.5 py-px text-[11px] font-medium text-slate-600">
                         {HIT_LABELS[hit.kind]}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p
-                          className={`text-sm leading-relaxed break-words ${
+                          className={`text-sm leading-snug break-words ${
                             hit.highlight ? 'font-bold text-red-700' : 'text-slate-900'
                           }`}
                         >
                           <HighlightText text={hit.text} tokens={tokens} />
                         </p>
                         {hit.context && (
-                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500 break-words">
+                          <p className="mt-0.5 text-xs leading-snug text-slate-500 break-words">
                             {hit.kind === 'work' && 'thuộc: '}
                             <HighlightText text={hit.context} tokens={tokens} />
                           </p>
                         )}
                         {hit.extra && (
-                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500 break-words">
+                          <p className="mt-0.5 text-xs leading-snug text-slate-500 break-words">
                             <HighlightText text={hit.extra} tokens={tokens} />
                           </p>
                         )}
